@@ -161,7 +161,7 @@ The API returns 422 for a missing field or an out-of-range value and ignores unk
 
 ## Team and credit
 
-This was a team checkpoint project. Git history is the only record of who did what; commit counts are from `git shortlog -sn` on this fork's `main`.
+This was a team checkpoint project. Git history is the only record of who did what; commit counts are from `git shortlog -sn d37e706` (this fork's `main` before this README was written), so the later README and CI commits are not counted. Aditi and Shanmuk each committed under two git identities, combined here.
 
 - **[hiten4](https://github.com/hiten4)**, 5 commits. Owner of the team repo. Feature-engineering pipeline (`src/feature_engineering.py`) and the final processed dataset (`final_dataset.zip`). Reorganised the upstream repo after PR #1.
 - **Aditi Garg** ([aditi23garg](https://github.com/aditi23garg)), 11 commits. Raw Olist tables, data cleaning (`src/DataEngineering.py`), EDA scripts and notebook, `.gitignore`, the first `requirements.txt`.
