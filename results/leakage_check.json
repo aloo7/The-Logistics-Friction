@@ -1,0 +1,43 @@
+{
+  "dataset": "data/processed/final_dataset.zip",
+  "features": 75,
+  "split": {
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratify": "is_delayed"
+  },
+  "duplicates": {
+    "rows": 112063,
+    "columns": 76,
+    "duplicate_rows": 10631,
+    "duplicate_share": 0.0949,
+    "duplicate_rows_from_multi_item_orders": 10564
+  },
+  "original_split": {
+    "rows": 112063,
+    "train_rows": 89650,
+    "test_rows": 22413,
+    "test_base_rate": 0.0773,
+    "test_rows_with_feature_vector_in_train": 3050,
+    "test_share_with_feature_vector_in_train": 0.1361,
+    "xgboost_roc_auc": 0.7585,
+    "xgboost_pr_auc": 0.2397
+  },
+  "after_drop_duplicates": {
+    "rows": 101432,
+    "train_rows": 81145,
+    "test_rows": 20287,
+    "test_base_rate": 0.0781,
+    "test_rows_with_feature_vector_in_train": 0,
+    "test_share_with_feature_vector_in_train": 0.0,
+    "xgboost_roc_auc": 0.7273,
+    "xgboost_pr_auc": 0.2026
+  },
+  "versions": {
+    "python": "3.11.18",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.9.1",
+    "xgboost": "2.1.4"
+  },
+  "runtime_seconds": 5.1
+}
