@@ -87,6 +87,17 @@ Run both from the repository root: the script reads `final_dataset.csv` from the
 | XGBoost ROC-AUC | 0.7585 | 0.7273 |
 | XGBoost PR-AUC | 0.2397 | 0.2026 |
 
+Deduplicating also shrinks the test set, so the drop above mixes two effects. The cleaner comparison keeps the team's model and split and scores the same predictions separately on the test rows that have an identical twin in training and on those that do not:
+
+| Same model, team split | Test rows with a twin in train | Test rows without one |
+|---|---|---|
+| Rows | 3,050 | 19,363 |
+| Base rate | 6.8% | 7.9% |
+| XGBoost ROC-AUC | 0.9241 | 0.7285 |
+| XGBoost PR-AUC | 0.5652 | 0.2054 |
+
+On rows it has effectively seen, the model looks excellent; on the rest it scores almost exactly what the deduplicated run gives. Both methods put the honest estimate near ROC-AUC 0.73 and PR-AUC 0.20, not 0.76 and 0.24.
+
 10,564 of the 10,631 duplicate rows come from orders with 2 or more items. The XGBoost configuration is copied from `model_comparison.py`, so its first column reproduces the table above. Deduplicating does not remove all leakage: items of one order with different products still share order-level features across the split. A split grouped by order (or by purchase date) needs the raw tables, because the processed CSV has no order id or timestamp column.
 
 ```bash

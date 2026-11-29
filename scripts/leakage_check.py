@@ -15,6 +15,9 @@ What it does:
    test rows whose exact feature vector also appears in the training split.
 4. Trains that script's XGBoost configuration twice and scores it on the
    held-out split: once on the original rows, once after drop_duplicates().
+5. On the original split, also scores the same model separately on the test
+   rows that have an identical twin in training and on those that do not,
+   which isolates the leak from the smaller test set that deduplication gives.
 
 Writes results/leakage_check.json (or the path given with --output).
 """
@@ -73,10 +76,10 @@ def split(x: pd.DataFrame, y: pd.Series):
     return train_test_split(x, y, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=y)
 
 
-def rows_seen_in_train(x_train: pd.DataFrame, x_test: pd.DataFrame) -> int:
-    """Number of test rows whose exact feature vector is also a training row."""
+def seen_in_train(x_train: pd.DataFrame, x_test: pd.DataFrame) -> list[bool]:
+    """For each test row: is its exact feature vector also a training row?"""
     train_rows = set(map(tuple, x_train.to_numpy().tolist()))
-    return sum(1 for row in map(tuple, x_test.to_numpy().tolist()) if row in train_rows)
+    return [row in train_rows for row in map(tuple, x_test.to_numpy().tolist())]
 
 
 def team_xgboost(y_train: pd.Series) -> XGBClassifier:
@@ -95,23 +98,35 @@ def team_xgboost(y_train: pd.Series) -> XGBClassifier:
     )
 
 
-def evaluate(df: pd.DataFrame, features: list[str], target: str) -> dict:
+def evaluate(df: pd.DataFrame, features: list[str], target: str, by_twin: bool = False) -> dict:
     x, y = prepare(df, features, target)
     x_train, x_test, y_train, y_test = split(x, y)
-    seen = rows_seen_in_train(x_train, x_test)
+    mask = pd.Series(seen_in_train(x_train, x_test), index=x_test.index)
+    seen = int(mask.sum())
     model = team_xgboost(y_train)
     model.fit(x_train, y_train)
-    prob = model.predict_proba(x_test)[:, 1]
-    return {
+    prob = pd.Series(model.predict_proba(x_test)[:, 1], index=x_test.index)
+    out = {
         "rows": int(len(df)),
         "train_rows": int(len(x_train)),
         "test_rows": int(len(x_test)),
         "test_base_rate": round(float(y_test.mean()), 4),
-        "test_rows_with_feature_vector_in_train": int(seen),
+        "test_rows_with_feature_vector_in_train": seen,
         "test_share_with_feature_vector_in_train": round(seen / len(x_test), 4),
         "xgboost_roc_auc": round(float(roc_auc_score(y_test, prob)), 4),
         "xgboost_pr_auc": round(float(average_precision_score(y_test, prob)), 4),
     }
+    if by_twin:
+        # The same model and the same split, scored separately on the test rows that have
+        # an identical twin in training and on those that do not. This separates the effect
+        # of the leak from the effect of removing rows, which also shrinks the test set.
+        for name, part in (("with_twin", mask), ("without_twin", ~mask)):
+            out[f"test_base_rate_{name}"] = round(float(y_test[part].mean()), 4)
+            out[f"xgboost_roc_auc_{name}"] = round(float(roc_auc_score(y_test[part], prob[part])), 4)
+            out[f"xgboost_pr_auc_{name}"] = round(
+                float(average_precision_score(y_test[part], prob[part])), 4
+            )
+    return out
 
 
 def main() -> None:
@@ -137,7 +152,7 @@ def main() -> None:
         "duplicate_share": round(float(duplicated.mean()), 4),
         "duplicate_rows_from_multi_item_orders": int((df.loc[duplicated, "total_items"] >= 2).sum()),
     }
-    original = evaluate(df, features, settings.TARGET)
+    original = evaluate(df, features, settings.TARGET, by_twin=True)
     deduplicated = evaluate(df.drop_duplicates(), features, settings.TARGET)
     elapsed = time.perf_counter() - started
 
@@ -180,6 +195,16 @@ def main() -> None:
     ]
     for label, key, fmt in rows:
         print(f"{label:<36}{fmt.format(original[key]):>16}{fmt.format(deduplicated[key]):>14}")
+    print()
+    print("Original split, same model, test rows split by whether they have a twin in train:")
+    print(f"{'':<36}{'with twin':>16}{'without twin':>14}")
+    for label, stem, fmt in (
+        ("test base rate (delayed)", "test_base_rate", "{:.1%}"),
+        ("XGBoost ROC-AUC", "xgboost_roc_auc", "{:.4f}"),
+        ("XGBoost PR-AUC", "xgboost_pr_auc", "{:.4f}"),
+    ):
+        a, b = original[f"{stem}_with_twin"], original[f"{stem}_without_twin"]
+        print(f"{label:<36}{fmt.format(a):>16}{fmt.format(b):>14}")
     print()
     print(f"Wrote {args.output} in {elapsed:.1f} s")
 

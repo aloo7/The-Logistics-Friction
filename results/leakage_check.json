@@ -21,7 +21,13 @@
     "test_rows_with_feature_vector_in_train": 3050,
     "test_share_with_feature_vector_in_train": 0.1361,
     "xgboost_roc_auc": 0.7585,
-    "xgboost_pr_auc": 0.2397
+    "xgboost_pr_auc": 0.2397,
+    "test_base_rate_with_twin": 0.0675,
+    "xgboost_roc_auc_with_twin": 0.9241,
+    "xgboost_pr_auc_with_twin": 0.5652,
+    "test_base_rate_without_twin": 0.0789,
+    "xgboost_roc_auc_without_twin": 0.7285,
+    "xgboost_pr_auc_without_twin": 0.2054
   },
   "after_drop_duplicates": {
     "rows": 101432,
@@ -39,5 +45,5 @@
     "scikit-learn": "1.9.1",
     "xgboost": "2.1.4"
   },
-  "runtime_seconds": 5.1
+  "runtime_seconds": 5.4
 }
