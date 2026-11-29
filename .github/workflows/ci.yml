@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash  # bash -eo pipefail, so a failing command piped into tee fails the step
+
+jobs:
+  demo:
+    name: Tests and demo model metrics
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run tests
+        run: pytest -q
+
+      - name: Retrain the demo model in a copy of the repo and check its metrics
+        # The trainer always writes artifacts/baseline_logreg_pipeline.joblib, so it runs
+        # in a throwaway copy and the committed artifact is never modified.
+        run: |
+          copy="$RUNNER_TEMP/train-copy"
+          mkdir -p "$copy"
+          git archive HEAD | tar -x -C "$copy"
+          (cd "$copy" && python train_baseline_model.py) | tee "$RUNNER_TEMP/train.log"
+          python - "$RUNNER_TEMP/train.log" <<'PY'
+          import re
+          import sys
+
+          log = open(sys.argv[1], encoding="utf-8").read()
+          for name, expected in {"ROC-AUC": "0.5780", "PR-AUC": "0.1023"}.items():
+              found = re.search(rf"^{name}\s*:\s*([0-9.]+)", log, re.M)
+              assert found, f"{name} line missing from trainer output"
+              assert found.group(1) == expected, f"{name} is {found.group(1)}, expected {expected}"
+              print(f"{name} {found.group(1)} matches")
+          PY
+
+
+  leakage-check:
+    name: Duplicate-row leakage check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run the leakage check
+        run: python scripts/leakage_check.py --output "$RUNNER_TEMP/leakage_check.json"
+
+      - name: Compare with the committed results
+        # Counts must match exactly; AUCs may move slightly because requirements are unpinned.
+        run: |
+          python - "$RUNNER_TEMP/leakage_check.json" results/leakage_check.json <<'PY'
+          import json
+          import sys
+
+          fresh, committed = (json.load(open(path, encoding="utf-8")) for path in sys.argv[1:3])
+          assert fresh["duplicates"] == committed["duplicates"], (fresh["duplicates"], committed["duplicates"])
+          for section in ("original_split", "after_drop_duplicates"):
+              for key, value in committed[section].items():
+                  new = fresh[section][key]
+                  if key.startswith("xgboost_"):
+                      assert abs(new - value) <= 0.005, f"{section}.{key}: {new} vs committed {value}"
+                  else:
+                      assert new == value, f"{section}.{key}: {new} vs committed {value}"
+          print("leakage check matches results/leakage_check.json")
+          PY
