@@ -1,5 +1,7 @@
 # The Logistics Friction
 
+[![ci](https://github.com/aloo7/The-Logistics-Friction/actions/workflows/ci.yml/badge.svg)](https://github.com/aloo7/The-Logistics-Friction/actions/workflows/ci.yml)
+
 Predicting which Olist e-commerce orders will arrive late: a five-person team project, forked from the team repo [hiten4/The-Logistics-Friction](https://github.com/hiten4/The-Logistics-Friction). My part (Ayush Tiwary) was the demo stack, merged upstream as [PR #1](https://github.com/hiten4/The-Logistics-Friction/pull/1).
 
 ## Why it matters
