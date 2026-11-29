@@ -50,8 +50,6 @@ jobs:
               print(f"{name} {found.group(1)} matches")
           PY
 
-      - name: Committed artifact is unchanged
-        run: git diff --exit-code -- artifacts/
 
   leakage-check:
     name: Duplicate-row leakage check

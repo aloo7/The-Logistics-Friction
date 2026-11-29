@@ -156,7 +156,7 @@ The API returns 422 for a missing field or an out-of-range value and ignores unk
 ## How it's verified
 
 - **Tests.** `pytest` runs 6 tests: `/health` and `/predict` response shapes, a 422 for `purchase_hour=30`, dataset columns, rejection of a payload with missing features, and probability bounds. They cover the demo stack only; they do not check metrics, the risk-band thresholds or the Streamlit UI.
-- **CI.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml), Python 3.11 on ubuntu-24.04. Job 1 installs `requirements.txt`, runs `pytest -q`, retrains the demo model in a throwaway copy of the repo, fails unless it prints ROC-AUC 0.5780 and PR-AUC 0.1023, and checks that the committed artifact is unchanged. Job 2 runs the leakage script and compares it with the committed [`results/leakage_check.json`](results/leakage_check.json) (counts exact, AUCs within 0.005).
+- **CI.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml), Python 3.11 on ubuntu-24.04. Job 1 installs `requirements.txt`, runs `pytest -q`, retrains the demo model in a throwaway copy of the repo, and fails unless it prints ROC-AUC 0.5780 and PR-AUC 0.1023. Job 2 runs the leakage script and compares it with the committed [`results/leakage_check.json`](results/leakage_check.json) (counts exact, AUCs within 0.005).
 - **Leakage script.** [`scripts/leakage_check.py`](scripts/leakage_check.py) reads `data/processed/final_dataset.zip` directly and imports the team's feature list from `.py files/settings.py`, so it needs no setup beyond `requirements.txt`.
 
 ## Team and credit
